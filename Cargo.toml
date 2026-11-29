@@ -1,6 +1,6 @@
 [package]
 name = "kumapulse"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.89"
 description = "Prometheus exporter for Uptime Kuma — one static binary, no auth, no agent"

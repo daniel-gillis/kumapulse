@@ -255,3 +255,10 @@ $ cargo run -- --source sqlite --db ./fixtures/kuma.db --listen 127.0.0.1:9797
 
 MIT — see [LICENSE](LICENSE). Not affiliated with Uptime Kuma; it is a
 compatible companion, not a fork.
+
+## 0.1.1 security maintenance
+
+Updates the locked `url` dependency to 2.5.9, which fixes
+[RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592).
+Release downloads include only the four binary artifacts and their checksums;
+Docker build-record artifacts are excluded from publication.
