@@ -1,0 +1,72 @@
+name: Recover release publication
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to publish
+        required: true
+        default: v0.1.0
+      run_id:
+        description: Original release run with successful binary and container builds
+        required: true
+        default: '42745374921'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      SOURCE_RUN_ID: ${{ inputs.run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify source run, tag and completed builds
+        run: |
+          python3 - <<'PY'
+          import json,os,re,urllib.request
+          repo=os.environ['GITHUB_REPOSITORY'];tag=os.environ['RELEASE_TAG'];run_id=os.environ['SOURCE_RUN_ID']
+          assert re.fullmatch(r'v\d+\.\d+\.\d+(?:[-.][A-Za-z0-9.-]+)?',tag),'An existing version tag is required'
+          assert run_id.isdigit(),'A numeric source run is required'
+          def get(path):
+              r=urllib.request.Request('https://api.github.com/repos/'+repo+'/'+path,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','User-Agent':'kumapulse-release-recovery'})
+              with urllib.request.urlopen(r,timeout=20) as response:return json.load(response)
+          source=get('actions/runs/'+run_id);commit=get('commits/'+tag)
+          assert source['head_sha']==commit['sha'],'Source artifacts do not match the release tag'
+          assert source['path']=='.github/workflows/release.yml' and source['event']=='push' and source['head_branch']==tag,'Unexpected source workflow'
+          jobs=get('actions/runs/'+run_id+'/jobs?per_page=100')['jobs']
+          required={'x86_64-unknown-linux-musl','aarch64-unknown-linux-musl','x86_64-apple-darwin','aarch64-apple-darwin','container image'}
+          successful={j['name'] for j in jobs if j['status']=='completed' and j['conclusion']=='success'}
+          assert required<=successful,'A required build did not succeed'
+          artifacts=get('actions/runs/'+run_id+'/artifacts?per_page=100')['artifacts']
+          wanted={'kumapulse-linux-amd64','kumapulse-linux-arm64','kumapulse-darwin-amd64','kumapulse-darwin-arm64'}
+          assert wanted<={a['name'] for a in artifacts if not a['expired']},'A required artifact is missing or expired'
+          print('Verified all five builds and four artifacts against the existing version tag.')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kumapulse-*
+          path: dist
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify complete binary set and checksums
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+            test -s "kumapulse-$target"
+            test -s "kumapulse-$target.sha256"
+            sha256sum --check "kumapulse-$target.sha256"
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          body: |
+            Static binaries for Linux (musl, amd64/arm64) and macOS (amd64/arm64),
+            plus a multi-arch image at `ghcr.io/daniel-gillis/kumapulse:0.1.0`.
+            Existing build artifacts were matched to this tag and verified against
+            their SHA-256 checksums before publication.
