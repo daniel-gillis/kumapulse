@@ -1,0 +1,12 @@
+# Release images package the exact checksum-verified native release binaries.
+# No Rust compilation or emulation is required in the container job.
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG TARGETARCH
+LABEL org.opencontainers.image.title="kumapulse" \
+      org.opencontainers.image.description="Prometheus exporter for Uptime Kuma" \
+      org.opencontainers.image.source="https://github.com/daniel-gillis/kumapulse" \
+      org.opencontainers.image.licenses="MIT OR Apache-2.0"
+COPY --chmod=0755 dist/kumapulse-linux-${TARGETARCH} /kumapulse
+USER nonroot:nonroot
+EXPOSE 9797
+ENTRYPOINT ["/kumapulse"]

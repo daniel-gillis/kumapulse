@@ -262,3 +262,10 @@ Updates the locked `url` dependency to 2.5.9, which fixes
 [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592).
 Release downloads include only the four binary artifacts and their checksums;
 Docker build-record artifacts are excluded from publication.
+
+Release images reuse the checksum-verified amd64/arm64 musl artifacts from the
+binary jobs (`Dockerfile.release`); the regular `Dockerfile` retains local source
+builds. Manual release recovery takes an existing version tag, verifies its
+Cargo version, and publishes artifacts and image labels from that exact commit.
+CI cancels superseded branch runs; releases do not cancel active publication.
+Dependency auditing also runs daily without repeating platform builds.
